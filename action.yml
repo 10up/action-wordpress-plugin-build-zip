@@ -8,6 +8,14 @@ inputs:
   retention-days:
     description: 'How many days to keep the zip archive'
     default: 5
+  zip-filename:
+    description: 'Optional local ZIP filename including .zip (for example, my-plugin-1.2.3.zip). Defaults to the repository name plus .zip. The workflow artifact name stays the same.'
+    required: false
+    default: ''
+outputs:
+  zip-path:
+    description: 'Absolute path to the plugin ZIP for later steps in the same job.'
+    value: ${{ steps.unzip.outputs.zip-path }}
 runs:
   using: 'composite'
   steps:
@@ -18,8 +26,28 @@ runs:
 
     - name: Unzip the archive (prevents double zip problem)
       id: unzip
-      run: unzip ${{ github.event.repository.name }}.zip -d zipfile
+      env:
+        ARCHIVE_PATH: ${{ steps.archive.outputs.zip-path }}
+        ZIP_FILENAME: ${{ inputs.zip-filename }}
       shell: bash
+      run: |
+        path="$ARCHIVE_PATH"
+        if [[ -n "$ZIP_FILENAME" ]]; then
+          if [[ ! "$ZIP_FILENAME" =~ ^[a-zA-Z0-9][a-zA-Z0-9._+-]*\.zip$ ]]; then
+            echo "::error::zip-filename must be a .zip filename starting with a letter or digit. Use only letters, digits, dots, underscores, plus signs and hyphens."
+            exit 1
+          fi
+          path="$GITHUB_WORKSPACE/$ZIP_FILENAME"
+          if [[ "$path" != "$ARCHIVE_PATH" ]]; then
+            if [[ -e "$path" || -L "$path" ]]; then
+              echo "::error::The requested ZIP filename already exists."
+              exit 1
+            fi
+            mv -- "$ARCHIVE_PATH" "$path"
+          fi
+        fi
+        unzip "$path" -d zipfile
+        echo "zip-path=$path" >> "$GITHUB_OUTPUT"
 
     - name: Upload the archive as an artifact
       id: upload-plugin-artifact

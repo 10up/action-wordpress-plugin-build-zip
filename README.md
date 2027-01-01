@@ -22,6 +22,20 @@ Recommended to be used in conjunction with our [WordPress.org Plugin Deploy Acti
 ### Inputs
 
 * `retention-days` - How many days should the zip archive be kept. Defaults to 5.
+* `zip-filename` - Optional filename for the local ZIP, including the `.zip` extension. It defaults to the GitHub repository name plus `.zip`, even when `SLUG` differs. Start with a letter or digit and use only ASCII letters, digits, dots, underscores, plus signs and hyphens. Choose a new filename to avoid overwriting another file.
+
+### Outputs
+
+* `zip-path` - Absolute path to the ZIP on the runner. A later step in the same job can use this file, for example to attach it to a release. The uploaded workflow artifact keeps the repository name.
+
+For a tag such as `1.2.3`, set `id: package` on the build step and pass `zip-filename: my-plugin-${{ github.ref_name }}.zip` under `with`. The following step verifies the resulting `my-plugin-1.2.3.zip` without downloading the artifact.
+
+```yaml
+- name: Verify the local plugin ZIP
+  env:
+    PLUGIN_ZIP: ${{ steps.package.outputs.zip-path }}
+  run: unzip -t "$PLUGIN_ZIP"
+```
 
 ## Excluding files from the archive
 
